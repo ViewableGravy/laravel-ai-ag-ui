@@ -1,0 +1,12 @@
+{
+  "name": "laravel-ai-ag-ui",
+  "private": true,
+  "scripts": {
+    "frontend": "bun run --cwd frontend dev --port 5173",
+    "backend": "cd backend && ./vendor/bin/sail up -d",
+    "dev": "bun run backend && bun run frontend"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}
