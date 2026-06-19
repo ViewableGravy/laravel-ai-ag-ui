@@ -6,10 +6,13 @@ use App\Agents\ChatAgent;
 use App\Services\AgUiEncoder;
 use App\Services\AgUiEventTransformer;
 use App\Services\AgUiStreamAdapter;
+use App\Support\AnonymousConversationParticipant;
+use App\Tools\AlertTool;
 use App\Tools\CalculateTool;
 use App\Tools\GetTimeTool;
 use App\Tools\GetWeatherTool;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AgUiChatController
@@ -22,16 +25,24 @@ class AgUiChatController
         $messages = $body['messages'] ?? [];
         $tools = $body['tools'] ?? [];
 
-        $userMessage = AgUiEventTransformer::extractLatestUserMessage($messages);
+        $continuationMessages = AgUiEventTransformer::extractClientToolContinuationMessages($messages);
+        $userMessage = $continuationMessages === []
+            ? AgUiEventTransformer::extractLatestUserMessage($messages)
+            : 'Continue using the completed client-side tool result above.';
 
         // Build tool instances
         $toolInstances = $this->buildTools($tools);
 
-        // Create agent
-        $agent = ChatAgent::factory($toolInstances);
+        // Resume the AG-UI thread so prior turns load from the conversation store.
+        $this->ensureConversationExists($threadId);
+        $participant = new AnonymousConversationParticipant;
 
-        // Adapt the agent's stream response to AG-UI events
-        $adapter = AgUiStreamAdapter::factory($threadId, $runId);
+        // Create agent
+        $agent = ChatAgent::factory($toolInstances, $continuationMessages)
+            ->continue($threadId, $participant);
+
+        // Adapt the agent's stream response to AG-UI events.
+        $adapter = AgUiStreamAdapter::factory($threadId, $runId, $toolInstances);
 
         try {
             $events = $adapter->adapt(
@@ -52,12 +63,30 @@ class AgUiChatController
     /**
      * @return \Laravel\Ai\Contracts\Tool[]
      */
-    private function buildTools(): array
+    private function buildTools(array $tools = []): array
     {
         return [
             new GetWeatherTool,
             new GetTimeTool,
             new CalculateTool,
+            new AlertTool,
         ];
+    }
+
+    private function ensureConversationExists(string $threadId): void
+    {
+        $table = config('ai.conversations.tables.conversations', 'agent_conversations');
+
+        if (DB::table($table)->where('id', $threadId)->exists()) {
+            return;
+        }
+
+        DB::table($table)->insert([
+            'id' => $threadId,
+            'user_id' => null,
+            'title' => 'AG-UI Chat',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 }

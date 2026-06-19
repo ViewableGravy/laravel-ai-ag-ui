@@ -14,7 +14,8 @@
     "@tanstack/ai-openai": "^0.14.4",
     "@tanstack/ai-react": "^0.15.8",
     "react": "^19.2.6",
-    "react-dom": "^19.2.6"
+    "react-dom": "^19.2.6",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,48 +1,45 @@
-import { fetchServerSentEvents, useChat } from '@tanstack/ai-react';
-import { useRef, useState, useEffect } from 'react';
+import { useChat } from '@tanstack/ai-react';
+import { useRef } from 'react';
+import { createChatOptions } from './chat/options';
 import './ChatInterface.css';
+import { useTheme } from './hooks/useTheme';
 
-function useTheme() {
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    const stored = localStorage.getItem('ag-ui-theme');
-    if (stored === 'light' || stored === 'dark') return stored;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  });
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('ag-ui-theme', theme);
-  }, [theme]);
-
-  const toggle = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
-
-  return { theme, toggle };
-}
-
+/***************************************************************************
+ * COMPONENT START
+ ***************************************************************************/
 export function ChatInterface() {
-  const { messages, sendMessage, isLoading, stop } = useChat({
-    connection: fetchServerSentEvents(
-      'http://localhost:80/api/ag-ui/chat',
-    ),
-    forwardedProps: {
-      model: 'Qwen3.6-35B-A3B',
-    },
-  })
+  /***** STATE *****/
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const inputRef = useRef<HTMLInputElement>(null)
-  const { theme, toggle } = useTheme()
+  /***** HOOKS *****/
+  const { messages, sendMessage, isLoading, stop } = useChat(createChatOptions());
+  const { theme, toggle } = useTheme();
 
+  /***** FUNCTIONS *****/
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const input = inputRef.current
-    if (!input?.value.trim()) return
-    sendMessage(input.value)
-    input.value = ''
+    e.preventDefault();
+    const input = inputRef.current;
+    if (!input?.value.trim()) return;
+    sendMessage(input.value);
+    input.value = '';
+  };
+
+  /***** HELPER FUNCTIONS *****/
+  function formatToolArguments(argumentsJson: string | undefined): string {
+    if (!argumentsJson) {
+      return '{}';
+    }
+
+    try {
+      return JSON.stringify(JSON.parse(argumentsJson), null, 2);
+    } catch {
+      return argumentsJson;
+    }
   }
 
+  /***** RENDER *****/
   return (
     <div className="chat-container">
-      {/* Header */}
       <header className="chat-header">
         <h1>AG-UI Chat</h1>
         <button
@@ -54,60 +51,51 @@ export function ChatInterface() {
         </button>
       </header>
 
-      {/* Messages */}
       <div className="messages-area">
         {messages.map((msg) => (
           <div key={msg.id} className={`message ${msg.role}`}>
             <div className="message-role">{msg.role}</div>
             <div className="message-bubble">
-              {/* Render parts (text, thinking, tool-calls) */}
               {msg.parts?.map((part, i) => {
                 if (part.type === 'text') {
                   return (
                     <div key={i} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                       {part.content}
                     </div>
-                  )
+                  );
                 }
                 if (part.type === 'thinking') {
                   return (
                     <details key={i} className="thinking-details">
-                      <summary className="thinking-summary">
-                        🤔 Thinking...
-                      </summary>
-                      <div className="thinking-content">
-                        {part.content}
-                      </div>
+                      <summary className="thinking-summary">🤔 Thinking...</summary>
+                      <div className="thinking-content">{part.content}</div>
                     </details>
-                  )
+                  );
                 }
                 if (part.type === 'tool-call') {
                   return (
                     <details key={i} className="tool-details">
-                      <summary className="tool-summary">
-                        🔧 Tool: {part.name}
-                      </summary>
+                      <summary className="tool-summary">🔧 Tool: {part.name}</summary>
                       <div className="tool-content">
-                        <div><strong>Arguments:</strong> {JSON.stringify(part.args, null, 2)}</div>
-                        {part.result !== undefined && (
-                          <div style={{ marginTop: 4 }}><strong>Result:</strong> {JSON.stringify(part.result, null, 2)}</div>
+                        <div>
+                          <strong>Arguments:</strong>{' '}
+                          {formatToolArguments(part.arguments)}
+                        </div>
+                        {part.output !== undefined && (
+                          <div style={{ marginTop: 4 }}>
+                            <strong>Result:</strong> {JSON.stringify(part.output, null, 2)}
+                          </div>
                         )}
                       </div>
                     </details>
-                  )
+                  );
                 }
-                return null
+                return null;
               })}
-
-              {/* Fallback: raw content */}
-              {(!msg.parts || msg.parts.length === 0) && msg.content && (
-                <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{msg.content}</div>
-              )}
             </div>
           </div>
         ))}
 
-        {/* Streaming indicator */}
         {isLoading && (
           <div className="streaming-indicator">
             <span>Streaming</span>
@@ -120,7 +108,6 @@ export function ChatInterface() {
         )}
       </div>
 
-      {/* Input area */}
       <div className="input-area">
         <form className="input-form" onSubmit={handleSubmit}>
           <input
@@ -129,24 +116,16 @@ export function ChatInterface() {
             placeholder="Send a message..."
             disabled={isLoading}
           />
-          <button
-            type="submit"
-            className="send-button"
-            disabled={isLoading}
-          >
+          <button type="submit" className="send-button" disabled={isLoading}>
             Send
           </button>
           {isLoading && (
-            <button
-              type="button"
-              className="stop-button"
-              onClick={() => stop()}
-            >
+            <button type="button" className="stop-button" onClick={() => stop()}>
               Stop
             </button>
           )}
         </form>
       </div>
     </div>
-  )
+  );
 }

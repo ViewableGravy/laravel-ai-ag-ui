@@ -96,13 +96,17 @@ class AgUiEncoder
 
     /**
      * Build a RUN_FINISHED event.
+     *
+     * @param string $finishReason "stop" (default) or "tool_calls" (client
+     *                              must execute tools and resubmit).
      */
-    public static function runFinishedEvent(string $threadId, string $runId): array
+    public static function runFinishedEvent(string $threadId, string $runId, string $finishReason = 'stop'): array
     {
         return [
             'type' => 'RUN_FINISHED',
             'threadId' => $threadId,
             'runId' => $runId,
+            'finishReason' => $finishReason,
         ];
     }
 
@@ -187,6 +191,76 @@ class AgUiEncoder
             'toolCallId' => $toolCallId,
             'content' => $content,
             'role' => $role,
+        ];
+    }
+
+    /**
+     * Build a CUSTOM event. Used to trigger client-side tool execution via
+     * TanStack AI's onToolCall callback.
+     */
+    public static function customEvent(string $name, array $value): array
+    {
+        return [
+            'type' => 'CUSTOM',
+            'name' => $name,
+            'value' => $value,
+        ];
+    }
+
+    /**
+     * Build a REASONING_START event.
+     */
+    public static function reasoningStartEvent(string $messageId): array
+    {
+        return [
+            'type' => 'REASONING_START',
+            'messageId' => $messageId,
+        ];
+    }
+
+    /**
+     * Build a REASONING_MESSAGE_START event.
+     */
+    public static function reasoningMessageStartEvent(string $messageId): array
+    {
+        return [
+            'type' => 'REASONING_MESSAGE_START',
+            'messageId' => $messageId,
+            'role' => 'reasoning',
+        ];
+    }
+
+    /**
+     * Build a REASONING_MESSAGE_CONTENT delta event.
+     */
+    public static function reasoningMessageContentEvent(string $messageId, string $delta): array
+    {
+        return [
+            'type' => 'REASONING_MESSAGE_CONTENT',
+            'messageId' => $messageId,
+            'delta' => $delta,
+        ];
+    }
+
+    /**
+     * Build a REASONING_MESSAGE_END event.
+     */
+    public static function reasoningMessageEndEvent(string $messageId): array
+    {
+        return [
+            'type' => 'REASONING_MESSAGE_END',
+            'messageId' => $messageId,
+        ];
+    }
+
+    /**
+     * Build a REASONING_END event.
+     */
+    public static function reasoningEndEvent(string $messageId): array
+    {
+        return [
+            'type' => 'REASONING_END',
+            'messageId' => $messageId,
         ];
     }
 }
