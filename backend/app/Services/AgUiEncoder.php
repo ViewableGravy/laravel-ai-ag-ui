@@ -59,7 +59,7 @@ class AgUiEncoder
                     ob_flush();
                     flush();
                 }
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 echo self::encode(self::errorEvent($e->getMessage()));
                 ob_flush();
                 flush();

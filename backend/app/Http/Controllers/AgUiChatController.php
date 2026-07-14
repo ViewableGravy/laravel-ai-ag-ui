@@ -11,6 +11,8 @@ use App\Tools\AlertTool;
 use App\Tools\CalculateTool;
 use App\Tools\GetTimeTool;
 use App\Tools\GetWeatherTool;
+use App\Tools\LookupCustomerTool;
+use App\Tools\LookupOrderTool;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -49,7 +51,7 @@ class AgUiChatController
                 $agent->stream(
                     $userMessage,
                     provider: 'llamacpp',
-                    model: 'Qwen3.6-35B-A3B',
+                    model: config('ai.providers.llamacpp.models.text.default', 'Ornith-35B'),
                 )
             );
         } catch (\Exception $e) {
@@ -69,6 +71,8 @@ class AgUiChatController
             new GetWeatherTool,
             new GetTimeTool,
             new CalculateTool,
+            new LookupCustomerTool,
+            new LookupOrderTool,
             new AlertTool,
         ];
     }

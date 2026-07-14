@@ -35,6 +35,16 @@ class AgUiStreamAdapter
 
     private ?string $activeReasoningMessageId = null;
 
+    private bool $runStarted = false;
+
+    private ?string $pendingTextMessageId = null;
+
+    private string $pendingText = '';
+
+    private bool $pendingTextEnded = false;
+
+    private int $serverToolCallCount = 0;
+
     /**
      * @param array<int, object> $toolInstances
      */
@@ -53,7 +63,12 @@ class AgUiStreamAdapter
         foreach ($streamResponse as $event) {
             switch ($event::class) {
                 case StreamStart::class:
-                    yield AgUiEncoder::runStartedEvent($this->threadId, $this->runId);
+                    // Laravel AI emits a StreamStart for every internal model
+                    // step. AG-UI expects one RUN_STARTED for the whole run.
+                    if (! $this->runStarted) {
+                        $this->runStarted = true;
+                        yield AgUiEncoder::runStartedEvent($this->threadId, $this->runId);
+                    }
                     break;
 
                 case ReasoningStart::class:
@@ -85,18 +100,19 @@ class AgUiStreamAdapter
                         yield $reasoningEvent;
                     }
                     $textMessageId = $event->messageId ?? Str::uuid()->toString();
-                    yield AgUiEncoder::textMessageStartEvent($textMessageId);
+                    $this->pendingTextMessageId = $textMessageId;
+                    $this->pendingText = '';
+                    $this->pendingTextEnded = false;
                     break;
 
                 case TextDelta::class:
-                    yield AgUiEncoder::textMessageContentEvent(
-                        $event->messageId ?? $textMessageId,
-                        $event->delta,
-                    );
+                    $this->pendingTextMessageId ??= $event->messageId ?? $textMessageId;
+                    $this->pendingText .= $event->delta;
                     break;
 
                 case TextEnd::class:
-                    yield AgUiEncoder::textMessageEndEvent($event->messageId ?? $textMessageId);
+                    $this->pendingTextMessageId ??= $event->messageId ?? $textMessageId;
+                    $this->pendingTextEnded = true;
                     break;
 
                 case ToolCall::class:
@@ -105,6 +121,14 @@ class AgUiStreamAdapter
                     }
                     $tc = $event->toolCall;
                     $isClientTool = $this->isClientToolName($tc->name ?? '');
+
+                    // Models occasionally emit commentary immediately before a
+                    // tool call despite being instructed not to. Do not expose
+                    // that transient text as a separate assistant message.
+                    $this->clearPendingText();
+                    if (! $isClientTool) {
+                        $this->serverToolCallCount++;
+                    }
 
                     yield AgUiEncoder::toolCallStartEvent($tc->id, $tc->name, $textMessageId);
                     yield AgUiEncoder::toolCallArgsEvent($tc->id, json_encode($tc->arguments));
@@ -142,6 +166,18 @@ class AgUiStreamAdapter
                     foreach ($this->closeReasoningLifecycle() as $reasoningEvent) {
                         yield $reasoningEvent;
                     }
+
+                    if ($this->serverToolCallCount > 0) {
+                        $summary = "I ran {$this->serverToolCallCount} tool calls. Done.";
+                        $summaryId = $this->pendingTextMessageId ?? Str::uuid()->toString();
+                        yield AgUiEncoder::textMessageStartEvent($summaryId);
+                        yield AgUiEncoder::textMessageContentEvent($summaryId, $summary);
+                        yield AgUiEncoder::textMessageEndEvent($summaryId);
+                        $this->clearPendingText();
+                    } else {
+                        yield from $this->flushPendingText();
+                    }
+
                     yield AgUiEncoder::runFinishedEvent($this->threadId, $this->runId);
                     break;
 
@@ -178,6 +214,36 @@ class AgUiStreamAdapter
     private function isClientToolName(string $toolName): bool
     {
         return isset($this->clientToolNames[$toolName]);
+    }
+
+    /**
+     * @return \Generator<int, array<string, mixed>>
+     */
+    private function flushPendingText(): \Generator
+    {
+        if ($this->pendingTextMessageId === null) {
+            return;
+        }
+
+        $messageId = $this->pendingTextMessageId;
+        yield AgUiEncoder::textMessageStartEvent($messageId);
+
+        if ($this->pendingText !== '') {
+            yield AgUiEncoder::textMessageContentEvent($messageId, $this->pendingText);
+        }
+
+        if ($this->pendingTextEnded) {
+            yield AgUiEncoder::textMessageEndEvent($messageId);
+        }
+
+        $this->clearPendingText();
+    }
+
+    private function clearPendingText(): void
+    {
+        $this->pendingTextMessageId = null;
+        $this->pendingText = '';
+        $this->pendingTextEnded = false;
     }
 
     /**

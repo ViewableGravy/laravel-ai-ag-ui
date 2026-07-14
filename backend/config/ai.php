@@ -104,9 +104,14 @@ return [
         ],
 
         'llamacpp' => [
-            'driver' => 'deepseek',
+            'driver' => 'llamacpp',
             'key' => env('LLAMACPP_API_KEY', 'not-needed'),
             'url' => env('LLAMACPP_URL', 'http://host.docker.internal:8080/v1'),
+            'models' => [
+                'text' => [
+                    'default' => env('LLAMACPP_MODEL', 'Ornith-35B'),
+                ],
+            ],
         ],
 
         'jina' => [

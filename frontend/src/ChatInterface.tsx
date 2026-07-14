@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { createChatOptions } from './chat/options';
 import './ChatInterface.css';
 import { useTheme } from './hooks/useTheme';
+import { Message } from './Message';
 
 /***************************************************************************
  * COMPONENT START
@@ -24,19 +25,6 @@ export function ChatInterface() {
     input.value = '';
   };
 
-  /***** HELPER FUNCTIONS *****/
-  function formatToolArguments(argumentsJson: string | undefined): string {
-    if (!argumentsJson) {
-      return '{}';
-    }
-
-    try {
-      return JSON.stringify(JSON.parse(argumentsJson), null, 2);
-    } catch {
-      return argumentsJson;
-    }
-  }
-
   /***** RENDER *****/
   return (
     <div className="chat-container">
@@ -52,48 +40,8 @@ export function ChatInterface() {
       </header>
 
       <div className="messages-area">
-        {messages.map((msg) => (
-          <div key={msg.id} className={`message ${msg.role}`}>
-            <div className="message-role">{msg.role}</div>
-            <div className="message-bubble">
-              {msg.parts?.map((part, i) => {
-                if (part.type === 'text') {
-                  return (
-                    <div key={i} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                      {part.content}
-                    </div>
-                  );
-                }
-                if (part.type === 'thinking') {
-                  return (
-                    <details key={i} className="thinking-details">
-                      <summary className="thinking-summary">🤔 Thinking...</summary>
-                      <div className="thinking-content">{part.content}</div>
-                    </details>
-                  );
-                }
-                if (part.type === 'tool-call') {
-                  return (
-                    <details key={i} className="tool-details">
-                      <summary className="tool-summary">🔧 Tool: {part.name}</summary>
-                      <div className="tool-content">
-                        <div>
-                          <strong>Arguments:</strong>{' '}
-                          {formatToolArguments(part.arguments)}
-                        </div>
-                        {part.output !== undefined && (
-                          <div style={{ marginTop: 4 }}>
-                            <strong>Result:</strong> {JSON.stringify(part.output, null, 2)}
-                          </div>
-                        )}
-                      </div>
-                    </details>
-                  );
-                }
-                return null;
-              })}
-            </div>
-          </div>
+        {messages.map((message) => (
+          <Message key={message.id} message={message} />
         ))}
 
         {isLoading && (
@@ -120,7 +68,7 @@ export function ChatInterface() {
             Send
           </button>
           {isLoading && (
-            <button type="button" className="stop-button" onClick={() => stop()}>
+            <button type="button" className="stop-button" onClick={stop}>
               Stop
             </button>
           )}

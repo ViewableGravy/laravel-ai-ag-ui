@@ -28,17 +28,17 @@ class AgUiStreamAdapterClientToolTest extends TestCase
                 new ToolCall('call-1', 'alert', ['message' => 'hello']),
                 time(),
             ),
-        ]));
+        ]), false);
 
-        $this->assertSame('CUSTOM', $events[5]['type'] ?? null);
-        $this->assertSame('tool-input-available', $events[5]['name'] ?? null);
-        $this->assertSame('call-1', $events[5]['value']['toolCallId'] ?? null);
-        $this->assertSame('alert', $events[5]['value']['toolName'] ?? null);
-        $this->assertSame(['message' => 'hello'], $events[5]['value']['input'] ?? null);
+        $this->assertSame('CUSTOM', $events[4]['type'] ?? null);
+        $this->assertSame('tool-input-available', $events[4]['name'] ?? null);
+        $this->assertSame('call-1', $events[4]['value']['toolCallId'] ?? null);
+        $this->assertSame('alert', $events[4]['value']['toolName'] ?? null);
+        $this->assertSame(['message' => 'hello'], $events[4]['value']['input'] ?? null);
 
-        $this->assertSame('RUN_FINISHED', $events[6]['type'] ?? null);
-        $this->assertSame('tool_calls', $events[6]['finishReason'] ?? null);
-        $this->assertCount(7, $events);
+        $this->assertSame('RUN_FINISHED', $events[5]['type'] ?? null);
+        $this->assertSame('tool_calls', $events[5]['finishReason'] ?? null);
+        $this->assertCount(6, $events);
     }
 
     public function test_server_tools_without_is_client_side_do_not_crash_detection(): void
@@ -55,9 +55,9 @@ class AgUiStreamAdapterClientToolTest extends TestCase
                 new ToolCall('call-1', 'calculate', ['expression' => '1+1']),
                 time(),
             ),
-        ]));
+        ]), false);
 
-        $this->assertSame('TOOL_CALL_START', $events[2]['type'] ?? null);
+        $this->assertSame('TOOL_CALL_START', $events[1]['type'] ?? null);
         $this->assertNotContains('CUSTOM', array_column($events, 'type'));
     }
 }

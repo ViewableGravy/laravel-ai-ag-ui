@@ -47,6 +47,35 @@ export const calculateToolDefinition = toolDefinition({
   }),
 });
 
+export const lookupCustomerToolDefinition = toolDefinition({
+  name: 'lookup_customer',
+  description: 'Look up a customer profile from a simulated remote service',
+  inputSchema: z.object({
+    customer_id: z.string().describe('Customer identifier, e.g. CUST-42'),
+  }),
+  outputSchema: z.object({
+    customer_id: z.string(),
+    name: z.string(),
+    tier: z.string(),
+    active: z.boolean(),
+  }),
+});
+
+export const lookupOrderToolDefinition = toolDefinition({
+  name: 'lookup_order',
+  description: 'Look up an order from a simulated remote service',
+  inputSchema: z.object({
+    order_id: z.string().describe('Order identifier, e.g. ORD-99'),
+  }),
+  outputSchema: z.object({
+    order_id: z.string(),
+    status: z.string(),
+    item_count: z.number(),
+    total: z.number(),
+    currency: z.string(),
+  }),
+});
+
 // ── Client-side tool (executed in the browser) ──
 
 export const alertToolDefinition = toolDefinition({
